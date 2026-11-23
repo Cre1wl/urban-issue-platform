@@ -1,4 +1,12 @@
-import type { CategoryRow, CommentRow, HistoryRow, IssueRow, ServiceRow, StatusRow } from '../domain'
+import type {
+  CategoryRow,
+  CommentRow,
+  HistoryRow,
+  IssueRow,
+  NotificationRow,
+  ServiceRow,
+  StatusRow,
+} from '../domain'
 
 export const ISSUE_SELECT = `
   SELECT i.*,
@@ -134,5 +142,19 @@ export function toHistory(row: HistoryRow) {
     changedBy: row.changed_by,
     comment: row.comment,
     createdAt: row.created_at,
+  }
+}
+
+export function toNotification(row: NotificationRow) {
+  return {
+    id: row.id,
+    issueId: row.issue_id,
+    type: row.type,
+    message: row.message,
+    isRead: row.is_read,
+    createdAt: row.created_at,
+    actor: row.actor_id
+      ? { id: row.actor_id, nickname: row.actor_nickname, avatar: row.actor_avatar }
+      : null,
   }
 }

@@ -24,6 +24,27 @@ export function formatTime(value: string | null | undefined): string {
   return new Date(value).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
 }
 
+// Короткая относительная дата для ленты уведомлений
+export function formatRelative(value: string | null | undefined): string {
+  if (!value) return ''
+  const date = new Date(value)
+  const diff = Date.now() - date.getTime()
+  if (Number.isNaN(diff)) return ''
+
+  const minutes = Math.floor(diff / 60000)
+  if (minutes < 1) return 'только что'
+  if (minutes < 60) return `${minutes} мин назад`
+
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} ч назад`
+
+  const days = Math.floor(hours / 24)
+  if (days === 1) return 'вчера'
+  if (days < 7) return `${days} дн назад`
+
+  return formatDate(value)
+}
+
 export function plural(count: number, one: string, few: string, many: string): string {
   const mod10 = count % 10
   const mod100 = count % 100

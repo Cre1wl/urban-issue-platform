@@ -57,6 +57,7 @@ export interface IssueFilters {
 export interface IssueQuery extends IssueFilters {
   from?: string
   to?: string
+  includeRejected?: boolean
 }
 
 export interface IssuePayload {

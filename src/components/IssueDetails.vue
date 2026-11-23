@@ -69,7 +69,16 @@ const canEditIssue = computed(
 )
 
 const canChangeStatus = computed(() => props.canManage)
-const canComment = computed(() => !user.value.isGuest)
+const isPublished = computed(() => issue.value?.status.key === 'published')
+const canVote = computed(() => isPublished.value && !user.value.isGuest)
+const canComment = computed(() => isPublished.value && !user.value.isGuest)
+const voteDisabled = computed(() => voteBusy.value || !isPublished.value)
+const interactionHint = computed(() => {
+  if (!issue.value) return ''
+  if (user.value.isGuest) return 'Войдите, чтобы поддержать обращение и оставить комментарий'
+  if (!isPublished.value) return 'Поддержка и комментарии доступны после публикации обращения'
+  return ''
+})
 
 const statusOptions = computed(() =>
   statuses.value
@@ -141,10 +150,11 @@ const patch = (next: Issue) => {
 
 const onVote = async () => {
   if (!issue.value) return
-  if (!canComment.value) {
+  if (user.value.isGuest) {
     emit('auth')
     return
   }
+  if (!canVote.value) return
   voteBusy.value = true
   actionError.value = ''
   try {
@@ -159,10 +169,11 @@ const onVote = async () => {
 
 const onComment = async () => {
   if (!issue.value) return
-  if (!canComment.value) {
+  if (user.value.isGuest) {
     emit('auth')
     return
   }
+  if (!canComment.value) return
   const text = commentText.value.trim()
   if (!text) return
   commentBusy.value = true
@@ -394,7 +405,7 @@ onBeforeUnmount(() => {
           <button
             class="vote"
             :class="{ 'vote--on': issue.voted }"
-            :disabled="voteBusy"
+            :disabled="voteDisabled"
             @click="onVote"
           >
             <AppIcon name="vote" :size="15" />
@@ -406,6 +417,8 @@ onBeforeUnmount(() => {
             {{ comments.length }}
           </span>
         </div>
+
+        <p v-if="interactionHint" class="interaction-note">{{ interactionHint }}</p>
 
         <div v-if="canEditIssue" class="owner-actions">
           <button class="btn btn--outline btn--sm" @click="onEdit">
@@ -516,12 +529,18 @@ onBeforeUnmount(() => {
               class="input input--area"
               rows="2"
               maxlength="1000"
-              :placeholder="canComment ? 'Написать комментарий…' : 'Войдите, чтобы комментировать'"
+              :placeholder="
+                user.isGuest
+                  ? 'Войдите, чтобы комментировать'
+                  : isPublished
+                    ? 'Написать комментарий…'
+                    : 'Комментарии доступны после публикации'
+              "
               :disabled="!canComment"
             ></textarea>
             <button
               class="btn btn--primary btn--sm"
-              :disabled="commentBusy || !commentText.trim()"
+              :disabled="commentBusy || !canComment || !commentText.trim()"
               @click="onComment"
             >
               {{ commentBusy ? 'Отправка…' : 'Отправить' }}
@@ -758,6 +777,13 @@ onBeforeUnmount(() => {
   gap: 12px;
 }
 
+.interaction-note {
+  margin-top: -2px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
 .vote {
   display: inline-flex;
   align-items: center;
@@ -778,6 +804,16 @@ onBeforeUnmount(() => {
 .vote:hover {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+.vote:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.vote:disabled:hover {
+  border-color: var(--border-strong);
+  color: var(--text-dim);
 }
 
 .vote--on {

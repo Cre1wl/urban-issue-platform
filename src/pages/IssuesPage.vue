@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AppHeader from '../components/AppHeader.vue'
 import AppIcon from '../components/AppIcon.vue'
 import IssueSidebar from '../components/IssueSidebar.vue'
@@ -16,6 +16,7 @@ import type { Issue, IssueFilters } from '../core/models/Issue'
 import type { Point } from '../core/constants/city'
 
 const router = useRouter()
+const route = useRoute()
 const { user } = useUser()
 
 const issues = ref<Issue[]>([])
@@ -58,6 +59,19 @@ const loadIssues = async () => {
   }
 }
 
+// Переход по уведомлению открывает обращение, даже если его нет на карте
+const openIssueFromQuery = () => {
+  const raw = route.query.issue
+  const value = Array.isArray(raw) ? raw[0] : raw
+  const id = Number(value)
+  if (!Number.isInteger(id) || id <= 0) return
+
+  detailsId.value = id
+  selectedId.value = id
+  detailsVersion.value += 1
+  void router.replace({ path: '/map' })
+}
+
 onMounted(async () => {
   const [loadedCategories, loadedStatuses] = await Promise.allSettled([
     fetchCategories(),
@@ -66,9 +80,11 @@ onMounted(async () => {
   if (loadedCategories.status === 'fulfilled') categories.value = loadedCategories.value
   if (loadedStatuses.status === 'fulfilled') statuses.value = loadedStatuses.value
   await loadIssues()
+  openIssueFromQuery()
 })
 
 watch(filters, loadIssues, { deep: true })
+watch(() => route.query.issue, openIssueFromQuery)
 
 const onFilters = (patch: Partial<IssueFilters>) => {
   Object.assign(filters, patch)
@@ -150,6 +166,12 @@ const onToggleCategory = (id: number) => {
 }
 
 const onIssueUpdated = (updated: Issue) => {
+  if (updated.status.key === 'rejected') {
+    issues.value = issues.value.filter((item) => item.id !== updated.id)
+    if (selectedId.value === updated.id) selectedId.value = null
+    return
+  }
+
   const exists = issues.value.some((item) => item.id === updated.id)
   if (!exists) {
     void loadIssues()
@@ -179,7 +201,6 @@ const requireAuth = () => {
         class="column"
         :issue="editing"
         :categories="categories"
-        :statuses="statuses"
         :point="formPoint"
         :picking="picking"
         @close="closeForm"

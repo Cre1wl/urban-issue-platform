@@ -9,14 +9,13 @@ import { createIssue, updateIssue } from '../core/data/issueService'
 import { reverseGeocode } from '../core/data/geoService'
 import { isInCity, formatPoint, type Point } from '../core/constants/city'
 import { markerSource } from '../map/markers'
-import type { Category, Status } from '../core/models/Catalog'
+import type { Category } from '../core/models/Catalog'
 import type { Issue } from '../core/models/Issue'
 
 const props = withDefaults(
   defineProps<{
     issue: Issue | null
     categories: Category[]
-    statuses: Status[]
     point: Point | null
     picking: boolean
     allowMapPick?: boolean
@@ -59,15 +58,10 @@ const selectedCategory = computed<Category | null>(() => {
   )
 })
 
-const previewStatus = computed<Status | null>(() => {
-  if (props.issue) return props.issue.status
-  return props.statuses.find((item) => item.key === 'pending') ?? null
-})
-
 const previewMarker = computed(() => {
   const category = selectedCategory.value
   if (!category) return ''
-  return markerSource(category, previewStatus.value).src
+  return markerSource(category).src
 })
 
 const totalPhotos = computed(() => keepPhotos.value.length + newFiles.value.length)
@@ -245,9 +239,6 @@ const submit = async () => {
               :style="{ background: selectedCategory.color }"
             ></span>
             {{ selectedCategory?.name || 'Категория не выбрана' }}
-          </span>
-          <span v-if="previewStatus" class="preview__status">
-            Статус: {{ previewStatus.name }}
           </span>
         </div>
       </div>
@@ -462,11 +453,6 @@ const submit = async () => {
   height: 8px;
   border-radius: 50%;
   flex-shrink: 0;
-}
-
-.preview__status {
-  font-size: 11.5px;
-  color: var(--text-muted);
 }
 
 .field {

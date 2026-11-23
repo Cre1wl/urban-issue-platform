@@ -6,13 +6,12 @@ import requireRole from '../middleware/roles'
 import { ISSUE_SELECT, toComment, toHistory, toIssue, type IssueQueryRow } from '../lib/mappers'
 import { fileUrl, issuePhotos, resolvedPhoto } from '../lib/uploads'
 import { isInCity, int, text } from '../lib/validation'
+import { actorNickname, createNotification, removeVoteNotification } from '../lib/notifications'
 import type { CategoryRow, CommentRow, HistoryRow, IssueRow, StatusRow } from '../domain'
 import type { Request } from 'express'
 
 const router = Router()
 const moderator = [auth, requireRole('moderator')]
-
-const PUBLIC_KEYS = ['published', 'resolved']
 
 function viewerId(req: Request): number {
   return req.user?.id ?? 0
@@ -29,8 +28,8 @@ async function loadIssue(req: Request, id: number): Promise<IssueQueryRow | null
 
 function canView(issue: IssueQueryRow, req: Request): boolean {
   if (isStaff(req)) return true
-  if (issue.status_key && PUBLIC_KEYS.includes(issue.status_key)) return true
-  return req.user?.id === issue.author_id
+  if (req.user?.id === issue.author_id) return true
+  return issue.status_key !== 'pending' && issue.status_key !== 'rejected'
 }
 
 function uploadedUrls(files: unknown): string[] {
@@ -56,9 +55,14 @@ router.get('/', optionalAuth, async (req, res, next) => {
   try {
     const params: unknown[] = [viewerId(req)]
     const where: string[] = []
+    const includeRejected = isStaff(req) && String(req.query.includeRejected) === '1'
+
+    if (!includeRejected) {
+      where.push(`COALESCE(s.key, '') <> 'rejected'`)
+    }
 
     if (!isStaff(req)) {
-      where.push(`(s.key IN ('published', 'resolved') OR i.author_id = $1)`)
+      where.push(`(COALESCE(s.key, '') <> 'pending' OR i.author_id = $1)`)
     }
 
     const categoryId = int(req.query.categoryId)
@@ -237,7 +241,12 @@ router.post('/:id/vote', auth, async (req, res, next) => {
 
     const issue = await loadIssue(req, id)
     if (!issue || !canView(issue, req)) return res.status(404).json({ error: 'Обращение не найдено' })
+    if (issue.status_key !== 'published') {
+      return res.status(403).json({ error: 'Поддержать можно только опубликованное обращение' })
+    }
 
+    let votes = 0
+    let voted = false
     const client = await pool.connect()
     try {
       await client.query('BEGIN')
@@ -245,7 +254,7 @@ router.post('/:id/vote', auth, async (req, res, next) => {
         id,
         req.user!.id,
       ])
-      const voted = removed.rowCount === 0
+      voted = removed.rowCount === 0
       if (voted) {
         await client.query('INSERT INTO votes (issue_id, user_id) VALUES ($1, $2)', [id, req.user!.id])
       }
@@ -253,14 +262,29 @@ router.post('/:id/vote', auth, async (req, res, next) => {
         `UPDATE issues SET votes = GREATEST(votes + $1, 0) WHERE id = $2 RETURNING votes`,
         [voted ? 1 : -1, id],
       )
+      votes = result.rows[0].votes as number
       await client.query('COMMIT')
-      res.json({ votes: result.rows[0].votes, voted })
     } catch (err) {
       await client.query('ROLLBACK')
       throw err
     } finally {
       client.release()
     }
+
+    if (voted) {
+      const nickname = await actorNickname(req.user!.id)
+      await createNotification(
+        issue.author_id,
+        id,
+        'vote',
+        `Новый голос за ваше обращение от ${nickname}`,
+        req.user!.id,
+      )
+    } else {
+      await removeVoteNotification(issue.author_id, id, req.user!.id)
+    }
+
+    res.json({ votes, voted })
   } catch (err) {
     next(err)
   }
@@ -293,6 +317,9 @@ router.post('/:id/comments', auth, async (req, res, next) => {
 
     const issue = await loadIssue(req, id)
     if (!issue || !canView(issue, req)) return res.status(404).json({ error: 'Обращение не найдено' })
+    if (issue.status_key !== 'published') {
+      return res.status(403).json({ error: 'Комментировать можно только опубликованное обращение' })
+    }
 
     const body = text(req.body.text, 1000)
     if (body.length < 1) return res.status(400).json({ error: 'Комментарий не может быть пустым' })
@@ -306,6 +333,16 @@ router.post('/:id/comments', auth, async (req, res, next) => {
        JOIN users u ON u.id = c.user_id WHERE c.id = $1`,
       [inserted.rows[0].id],
     )
+
+    const nickname = await actorNickname(req.user!.id)
+    await createNotification(
+      issue.author_id,
+      id,
+      'comment',
+      `Новый комментарий к вашему обращению от ${nickname}`,
+      req.user!.id,
+    )
+
     res.status(201).json(toComment(rows[0] as CommentRow))
   } catch (err) {
     next(err)
@@ -438,6 +475,20 @@ router.patch('/:id/status', ...moderator, resolvedPhoto, async (req, res, next) 
        VALUES ($1, $2, $3, $4, $5)`,
       [id, issue.status_id, target.id, req.user!.id, comment || null],
     )
+
+    const message =
+      target.key === 'rejected'
+        ? `Обращение отклонено: ${comment}`
+        : target.key === 'published'
+          ? 'Обращение опубликовано и появилось на карте'
+          : target.key === 'resolved'
+            ? 'Проблема по обращению отмечена решённой'
+            : `Статус обращения изменён на «${target.name}»`
+    const type =
+      target.key === 'published' || target.key === 'rejected' || target.key === 'resolved'
+        ? target.key
+        : 'status'
+    await createNotification(issue.author_id, id, type, message)
 
     const updated = await loadIssue(req, id)
     res.json(updated ? toIssue(updated) : null)

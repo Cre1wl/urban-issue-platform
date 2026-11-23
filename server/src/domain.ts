@@ -93,3 +93,16 @@ export interface HistoryRow {
   comment: string | null
   created_at: string
 }
+
+export interface NotificationRow {
+  id: number
+  user_id: number
+  issue_id: number | null
+  actor_id: number | null
+  type: string
+  message: string
+  is_read: boolean
+  created_at: string
+  actor_nickname: string | null
+  actor_avatar: string | null
+}

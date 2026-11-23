@@ -89,6 +89,19 @@ CREATE TABLE IF NOT EXISTS comments (
 
 CREATE INDEX IF NOT EXISTS comments_issue_idx ON comments (issue_id, created_at);
 
+CREATE TABLE IF NOT EXISTS notifications (
+  id serial PRIMARY KEY,
+  user_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  issue_id int REFERENCES issues(id) ON DELETE CASCADE,
+  actor_id int REFERENCES users(id) ON DELETE SET NULL,
+  type text NOT NULL,
+  message text NOT NULL,
+  is_read boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS status_history (
   id serial PRIMARY KEY,
   issue_id int NOT NULL REFERENCES issues(id) ON DELETE CASCADE,

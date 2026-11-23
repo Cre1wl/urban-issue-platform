@@ -17,6 +17,7 @@ function queryString(query: IssueQuery): string {
   if (query.sort) params.set('sort', query.sort)
   if (query.from) params.set('from', query.from)
   if (query.to) params.set('to', query.to)
+  if (query.includeRejected) params.set('includeRejected', '1')
   const value = params.toString()
   return value ? `?${value}` : ''
 }

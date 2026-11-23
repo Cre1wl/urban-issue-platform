@@ -58,14 +58,13 @@ export function useCityMap(options: CityMapOptions) {
     const issue = feature.get('issue') as Issue | undefined
     if (!issue || options.hiddenCategories.value.has(issue.category.id)) return undefined
     const selected = Number(feature.getId()) === options.selectedId.value
-    const marker = markerSource(issue.category, issue.status, selected)
+    const marker = markerSource(issue.category, selected)
     return new Style({
       image: new Icon({
         src: marker.src,
         anchor: marker.anchor,
         anchorXUnits: 'pixels',
         anchorYUnits: 'pixels',
-        scale: selected ? 1.08 : 1,
       }),
       zIndex: selected ? 100 : 10,
     })
@@ -151,7 +150,7 @@ export function useCityMap(options: CityMapOptions) {
       overlay = new Overlay({
         element: options.popupEl.value,
         positioning: 'bottom-center',
-        offset: [0, -48],
+        offset: [0, -16],
         stopEvent: true,
         autoPan: { animation: { duration: 180 }, margin: 24 },
       })

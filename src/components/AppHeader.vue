@@ -1,16 +1,78 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppBrand from './AppBrand.vue'
 import AppIcon from './AppIcon.vue'
+import NotificationPanel from './NotificationPanel.vue'
 import useUser from '../composables/useUser'
+import useNotifications from '../composables/useNotifications'
+import type { AppNotification } from '../core/models/Notification'
 
 const route = useRoute()
 const router = useRouter()
 const { user, logout } = useUser()
+const {
+  items: notificationItems,
+  unread: notificationUnread,
+  loading: notificationsLoading,
+  load: loadNotifications,
+  markRead,
+  markAllRead,
+  reset: resetNotifications,
+} = useNotifications()
 
 const isStaff = computed(() => user.value.role === 'moderator' || user.value.role === 'admin')
 const isAdmin = computed(() => user.value.role === 'admin')
+
+const panelOpen = ref(false)
+const notificationRoot = ref<HTMLElement | null>(null)
+let pollTimer: ReturnType<typeof setInterval> | null = null
+
+const toggleNotifications = () => {
+  panelOpen.value = !panelOpen.value
+  if (panelOpen.value) void loadNotifications()
+}
+
+const openNotification = (item: AppNotification) => {
+  panelOpen.value = false
+  if (item.issueId) router.push({ path: '/map', query: { issue: String(item.issueId) } })
+}
+
+const onDocumentPointer = (event: PointerEvent) => {
+  if (!panelOpen.value) return
+  if (!notificationRoot.value?.contains(event.target as Node)) panelOpen.value = false
+}
+
+const onKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Escape') panelOpen.value = false
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', onDocumentPointer)
+  document.addEventListener('keydown', onKeydown)
+  if (!user.value.isGuest) void loadNotifications()
+  pollTimer = setInterval(() => {
+    if (!user.value.isGuest) void loadNotifications()
+  }, 60000)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onDocumentPointer)
+  document.removeEventListener('keydown', onKeydown)
+  if (pollTimer) clearInterval(pollTimer)
+})
+
+watch(
+  () => user.value.id,
+  () => {
+    if (user.value.isGuest) {
+      resetNotifications()
+      panelOpen.value = false
+    } else {
+      void loadNotifications()
+    }
+  },
+)
 
 const onLogout = () => {
   logout()
@@ -49,10 +111,29 @@ const onLogout = () => {
     </nav>
 
     <div class="header-actions">
-      <button class="icon-btn" title="Уведомления">
-        <AppIcon name="bell" />
-        <span class="icon-btn__dot"></span>
-      </button>
+      <div v-if="!user.isGuest" ref="notificationRoot" class="notifications">
+        <button
+          class="icon-btn"
+          :class="{ 'icon-btn--on': panelOpen }"
+          title="Уведомления"
+          @click="toggleNotifications"
+        >
+          <AppIcon name="bell" />
+          <span v-if="notificationUnread" class="icon-btn__badge">
+            {{ notificationUnread > 9 ? '9+' : notificationUnread }}
+          </span>
+        </button>
+
+        <NotificationPanel
+          v-if="panelOpen"
+          :items="notificationItems"
+          :unread="notificationUnread"
+          :loading="notificationsLoading"
+          @read="markRead"
+          @read-all="markAllRead"
+          @open="openNotification"
+        />
+      </div>
 
       <RouterLink v-if="user.isGuest" class="btn btn--outline btn--sm" to="/">Войти</RouterLink>
 
@@ -140,15 +221,30 @@ const onLogout = () => {
   background: var(--surface);
 }
 
-.icon-btn__dot {
+.icon-btn--on {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.icon-btn__badge {
   position: absolute;
-  top: 7px;
-  right: 7px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+  top: 1px;
+  right: 1px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
   background: var(--accent);
+  color: #1a1206;
+  font-size: 9.5px;
+  font-weight: 700;
   border: 1.5px solid var(--bg);
+}
+
+.notifications {
+  position: relative;
 }
 
 .header-user {

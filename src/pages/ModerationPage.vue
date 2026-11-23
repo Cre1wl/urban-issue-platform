@@ -107,6 +107,7 @@ const loadIssues = async () => {
       ...issueFilters,
       from: issueFrom.value || undefined,
       to: issueTo.value || undefined,
+      includeRejected: true,
     })
   } catch (err: any) {
     issuesError.value = err?.message || 'Не удалось загрузить обращения'
@@ -440,7 +441,6 @@ const issueCount = computed(() => issues.value.length)
         <IssueForm
           :issue="editing"
           :categories="categories"
-          :statuses="statuses"
           :point="formPoint"
           :picking="picking"
           :allow-map-pick="false"
