@@ -27,5 +27,8 @@ export interface ModerationStats {
   total: number
   byStatus: CountByGroup[]
   byCategory: CountByGroup[]
+  byAnnouncementCategory: CountByGroup[]
+  announcementsTotal: number
+  announcementsActive: number
   avgResolveHours: number | null
 }

@@ -31,12 +31,15 @@ export interface CategoryRow {
   description: string
   color: string
   icon: string
+  scope: CategoryScope
   is_active: boolean
   is_system: boolean
   sort_order: number
   resolve_hours: number | null
   created_at: string
 }
+
+export type CategoryScope = 'issue' | 'announcement'
 
 export interface StatusRow {
   id: number
@@ -105,4 +108,26 @@ export interface NotificationRow {
   created_at: string
   actor_nickname: string | null
   actor_avatar: string | null
+}
+
+export interface AnnouncementRow {
+  id: number
+  category_id: number
+  title: string
+  description: string
+  affected_areas: string
+  starts_at: string
+  ends_at: string | null
+  is_active: boolean
+  created_by: number | null
+  created_at: string
+  updated_at: string
+}
+
+export interface AnnouncementLocationRow {
+  id: number
+  announcement_id: number
+  address: string
+  latitude: number
+  longitude: number
 }

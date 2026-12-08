@@ -3,14 +3,16 @@ import { ref } from 'vue'
 import AppHeader from '../components/AppHeader.vue'
 import AppIcon from '../components/AppIcon.vue'
 import StatsPanel from '../components/moderation/StatsPanel.vue'
+import AnnouncementManager from '../components/announcements/AnnouncementManager.vue'
 import UserManager from '../components/moderation/UserManager.vue'
 
-type Tab = 'dashboard' | 'users'
+type Tab = 'dashboard' | 'announcements' | 'users'
 
 const tab = ref<Tab>('dashboard')
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'dashboard', label: 'Статистика', icon: 'dashboard' },
+  { id: 'announcements', label: 'Объявления', icon: 'megaphone' },
   { id: 'users', label: 'Пользователи и роли', icon: 'users' },
 ]
 </script>
@@ -35,6 +37,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
     <main class="content">
       <div class="inner">
         <StatsPanel v-if="tab === 'dashboard'" />
+        <AnnouncementManager v-else-if="tab === 'announcements'" />
         <UserManager v-else :can-manage-roles="true" />
       </div>
     </main>

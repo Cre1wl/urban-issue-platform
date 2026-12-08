@@ -88,7 +88,19 @@ router.get('/stats', ...moderator, async (req, res, next) => {
     const byCategory = await pool.query(
       `SELECT c.id, c.name, c.color, COUNT(i.id)::int AS count
        FROM categories c LEFT JOIN issues i ON i.category_id = c.id
+       WHERE c.scope = 'issue'
        GROUP BY c.id ORDER BY c.sort_order`,
+    )
+    const byAnnouncementCategory = await pool.query(
+      `SELECT c.id, c.name, c.color, COUNT(a.id)::int AS count
+       FROM categories c LEFT JOIN announcements a ON a.category_id = c.id
+       WHERE c.scope = 'announcement'
+       GROUP BY c.id ORDER BY c.sort_order`,
+    )
+    const announcements = await pool.query(
+      `SELECT COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE is_active)::int AS active
+       FROM announcements`,
     )
     const avg = await pool.query(
       `SELECT ROUND(AVG(EXTRACT(EPOCH FROM (h.created_at - i.created_at)) / 3600)::numeric, 1) AS hours
@@ -102,6 +114,9 @@ router.get('/stats', ...moderator, async (req, res, next) => {
       total: total.rows[0].count,
       byStatus: byStatus.rows,
       byCategory: byCategory.rows,
+      byAnnouncementCategory: byAnnouncementCategory.rows,
+      announcementsTotal: announcements.rows[0].total,
+      announcementsActive: announcements.rows[0].active,
       avgResolveHours: avg.rows[0].hours === null ? null : Number(avg.rows[0].hours),
     })
   } catch (err) {

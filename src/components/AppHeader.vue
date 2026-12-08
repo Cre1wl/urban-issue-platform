@@ -93,6 +93,13 @@ const onLogout = () => {
         Карта обращений
       </RouterLink>
       <RouterLink
+        class="nav__link"
+        :class="{ 'nav__link--active': route.path === '/announcements' }"
+        to="/announcements"
+      >
+        Объявления
+      </RouterLink>
+      <RouterLink
         v-if="isStaff"
         class="nav__link"
         :class="{ 'nav__link--active': route.path === '/moderation' }"

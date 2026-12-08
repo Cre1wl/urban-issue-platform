@@ -1,12 +1,12 @@
 import { request } from './api'
-import type { Category, CategoryPayload } from '../models/Catalog'
+import type { Category, CategoryPayload, CategoryScope } from '../models/Catalog'
 
-export function fetchCategories(): Promise<Category[]> {
-  return request<Category[]>('/categories')
+export function fetchCategories(scope: CategoryScope = 'issue'): Promise<Category[]> {
+  return request<Category[]>(`/categories?scope=${scope}`)
 }
 
-export function fetchAllCategories(): Promise<Category[]> {
-  return request<Category[]>('/categories/all')
+export function fetchAllCategories(scope: CategoryScope = 'issue'): Promise<Category[]> {
+  return request<Category[]>(`/categories/all?scope=${scope}`)
 }
 
 export function createCategory(payload: CategoryPayload): Promise<Category> {

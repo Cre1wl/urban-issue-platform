@@ -31,6 +31,10 @@ const maxCategory = computed(() =>
   Math.max(1, ...(stats.value?.byCategory.map((item) => item.count) ?? [1])),
 )
 
+const maxAnnouncementCategory = computed(() =>
+  Math.max(1, ...(stats.value?.byAnnouncementCategory.map((item) => item.count) ?? [1])),
+)
+
 const pending = computed(
   () => stats.value?.byStatus.find((item) => item.key === 'pending')?.count ?? 0,
 )
@@ -38,6 +42,12 @@ const pending = computed(
 const resolved = computed(
   () => stats.value?.byStatus.find((item) => item.key === 'resolved')?.count ?? 0,
 )
+
+const announcementsHidden = computed(() => {
+  const total = stats.value?.announcementsTotal ?? 0
+  const active = stats.value?.announcementsActive ?? 0
+  return Math.max(0, total - active)
+})
 </script>
 
 <template>
@@ -45,7 +55,7 @@ const resolved = computed(
     <header class="stats__head">
       <div>
         <h2>Дашборд</h2>
-        <p>Сводка по обращениям, статусам и категориям</p>
+        <p>Сводка по обращениям, объявлениям и справочникам</p>
       </div>
       <button class="btn btn--outline btn--sm" :disabled="loading" @click="load">
         <AppIcon name="refresh" :size="13" />
@@ -75,6 +85,18 @@ const resolved = computed(
         <span class="card__label">Среднее решение</span>
         <span class="card__value">{{ formatHours(stats?.avgResolveHours ?? null) }}</span>
         <span class="card__hint">от создания до решения</span>
+      </article>
+      <article class="card">
+        <span class="card__label">Всего объявлений</span>
+        <span class="card__value">{{ stats?.announcementsTotal ?? '—' }}</span>
+        <span class="card__hint">в базе портала</span>
+      </article>
+      <article class="card">
+        <span class="card__label">Опубликовано</span>
+        <span class="card__value card__value--green">{{ stats?.announcementsActive ?? '—' }}</span>
+        <span class="card__hint">
+          {{ announcementsHidden ? `${announcementsHidden} скрыто` : 'все доступны жителям' }}
+        </span>
       </article>
     </div>
 
@@ -116,6 +138,30 @@ const resolved = computed(
               <span
                 class="bar__fill"
                 :style="{ width: `${(item.count / maxCategory) * 100}%`, background: item.color }"
+              ></span>
+            </div>
+          </div>
+        </div>
+        <p v-else class="panel__empty">Нет данных</p>
+      </article>
+    </div>
+
+    <div class="columns columns--single">
+      <article class="panel">
+        <h3 class="panel__title">Объявления по категориям</h3>
+        <div v-if="stats?.byAnnouncementCategory.length" class="bars">
+          <div v-for="item in stats.byAnnouncementCategory" :key="item.id" class="bar">
+            <div class="bar__head">
+              <span class="bar__name">
+                <span class="bar__dot" :style="{ background: item.color }"></span>
+                {{ item.name }}
+              </span>
+              <span class="bar__count">{{ item.count }}</span>
+            </div>
+            <div class="bar__track">
+              <span
+                class="bar__fill"
+                :style="{ width: `${(item.count / maxAnnouncementCategory) * 100}%`, background: item.color }"
               ></span>
             </div>
           </div>
@@ -204,6 +250,10 @@ const resolved = computed(
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+
+.columns--single {
+  grid-template-columns: 1fr;
 }
 
 .panel {

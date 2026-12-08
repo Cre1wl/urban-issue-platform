@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import WelcomePage from '../pages/WelcomePage.vue'
 import IssuesPage from '../pages/IssuesPage.vue'
+import AnnouncementsPage from '../pages/AnnouncementsPage.vue'
 import ProfilePage from '../pages/ProfilePage.vue'
 import ModerationPage from '../pages/ModerationPage.vue'
 import AdminPage from '../pages/AdminPage.vue'
@@ -20,6 +21,7 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'welcome', component: WelcomePage },
     { path: '/map', name: 'map', component: IssuesPage },
+    { path: '/announcements', name: 'announcements', component: AnnouncementsPage },
     {
       path: '/profile',
       name: 'profile',

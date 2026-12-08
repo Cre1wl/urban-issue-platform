@@ -24,6 +24,36 @@ export function formatTime(value: string | null | undefined): string {
   return new Date(value).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
 }
 
+// Значение для input[type=datetime-local] без сдвига часового пояса
+export function formatDateTimeLocal(value: string | Date | null | undefined): string {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (part: number) => String(part).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours(),
+  )}:${pad(date.getMinutes())}`
+}
+
+// Период действия объявления: один день показывается компактно
+export function formatPeriod(start: string | null | undefined, end: string | null | undefined): string {
+  if (!start) return ''
+  const from = new Date(start)
+  if (Number.isNaN(from.getTime())) return ''
+
+  if (!end) return `с ${formatDateTime(start)}`
+  const to = new Date(end)
+  if (Number.isNaN(to.getTime())) return `с ${formatDateTime(start)}`
+
+  const sameDay =
+    from.getFullYear() === to.getFullYear() &&
+    from.getMonth() === to.getMonth() &&
+    from.getDate() === to.getDate()
+
+  if (sameDay) return `${formatDate(start)}, ${formatTime(start)}–${formatTime(end)}`
+  return `${formatDate(start)}, ${formatTime(start)} — ${formatDate(end)}, ${formatTime(end)}`
+}
+
 // Короткая относительная дата для ленты уведомлений
 export function formatRelative(value: string | null | undefined): string {
   if (!value) return ''

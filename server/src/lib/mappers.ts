@@ -1,4 +1,6 @@
 import type {
+  AnnouncementLocationRow,
+  AnnouncementRow,
   CategoryRow,
   CommentRow,
   HistoryRow,
@@ -57,6 +59,7 @@ export function toCategory(row: CategoryRow) {
     description: row.description,
     color: row.color,
     icon: row.icon,
+    scope: row.scope,
     isActive: row.is_active,
     isSystem: row.is_system,
     sortOrder: row.sort_order,
@@ -156,5 +159,64 @@ export function toNotification(row: NotificationRow) {
     actor: row.actor_id
       ? { id: row.actor_id, nickname: row.actor_nickname, avatar: row.actor_avatar }
       : null,
+  }
+}
+
+export const ANNOUNCEMENT_SELECT = `
+  SELECT a.*,
+    c.name AS category_name, c.description AS category_description, c.color AS category_color,
+    c.icon AS category_icon, c.scope AS category_scope, c.is_active AS category_active,
+    c.is_system AS category_system, c.sort_order AS category_sort,
+    u.nickname AS author_nickname, u.avatar AS author_avatar
+  FROM announcements a
+  JOIN categories c ON c.id = a.category_id
+  LEFT JOIN users u ON u.id = a.created_by
+`
+
+export interface AnnouncementQueryRow extends AnnouncementRow {
+  category_name: string
+  category_description: string
+  category_color: string
+  category_icon: string
+  category_scope: string
+  category_active: boolean
+  category_system: boolean
+  category_sort: number
+  author_nickname: string | null
+  author_avatar: string | null
+}
+
+export function toAnnouncement(row: AnnouncementQueryRow, locations: AnnouncementLocationRow[]) {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    affectedAreas: row.affected_areas,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+    isActive: row.is_active,
+    category: {
+      id: row.category_id,
+      name: row.category_name,
+      description: row.category_description,
+      color: row.category_color,
+      icon: row.category_icon,
+      scope: row.category_scope,
+      isActive: row.category_active,
+      isSystem: row.category_system,
+      sortOrder: row.category_sort,
+      resolveHours: null,
+    },
+    locations: locations.map((item) => ({
+      id: item.id,
+      address: item.address,
+      lat: Number(item.latitude),
+      lng: Number(item.longitude),
+    })),
+    author: row.created_by
+      ? { id: row.created_by, nickname: row.author_nickname, avatar: row.author_avatar }
+      : null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   }
 }

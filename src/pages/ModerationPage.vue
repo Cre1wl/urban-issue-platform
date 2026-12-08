@@ -4,6 +4,7 @@ import AppHeader from '../components/AppHeader.vue'
 import AppIcon from '../components/AppIcon.vue'
 import IssueDetails from '../components/IssueDetails.vue'
 import IssueForm from '../components/IssueForm.vue'
+import AnnouncementManager from '../components/announcements/AnnouncementManager.vue'
 import StatsPanel from '../components/moderation/StatsPanel.vue'
 import CategoryManager from '../components/moderation/CategoryManager.vue'
 import StatusManager from '../components/moderation/StatusManager.vue'
@@ -18,11 +19,20 @@ import type { Category, Status } from '../core/models/Catalog'
 import type { Issue, IssueFilters, IssueSort } from '../core/models/Issue'
 import type { Point } from '../core/constants/city'
 
-type Tab = 'dashboard' | 'queue' | 'issues' | 'categories' | 'statuses' | 'services' | 'users'
+type Tab =
+  | 'dashboard'
+  | 'queue'
+  | 'issues'
+  | 'announcements'
+  | 'categories'
+  | 'statuses'
+  | 'services'
+  | 'users'
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'queue', label: 'Очередь', icon: 'clock' },
   { id: 'issues', label: 'Обращения', icon: 'list' },
+  { id: 'announcements', label: 'Объявления', icon: 'megaphone' },
   { id: 'dashboard', label: 'Дашборд', icon: 'dashboard' },
   { id: 'categories', label: 'Категории', icon: 'tag' },
   { id: 'statuses', label: 'Статусы', icon: 'filter' },
@@ -415,6 +425,8 @@ const issueCount = computed(() => issues.value.length)
           </table>
         </div>
       </section>
+
+      <AnnouncementManager v-else-if="tab === 'announcements'" />
 
       <CategoryManager v-else-if="tab === 'categories'" @changed="onCatalogChanged" />
       <StatusManager v-else-if="tab === 'statuses'" @changed="onCatalogChanged" />

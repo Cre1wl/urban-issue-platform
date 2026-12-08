@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import AppIcon from '../AppIcon.vue'
 import FormStatus from '../ui/FormStatus.vue'
 import {
@@ -12,12 +12,13 @@ import {
 import { CATEGORY_ICONS } from '../../core/constants/icons'
 import { contrastText } from '../../core/utils/color'
 import { resolveLabel } from '../../core/utils/format'
-import type { Category } from '../../core/models/Catalog'
+import type { Category, CategoryScope } from '../../core/models/Catalog'
 
 const emit = defineEmits<{
   changed: []
 }>()
 
+const scope = ref<CategoryScope>('issue')
 const categories = ref<Category[]>([])
 const loading = ref(true)
 const error = ref('')
@@ -38,12 +39,23 @@ const form = reactive({
 })
 
 const isEditing = computed(() => editingId.value !== null)
+const isAnnouncementScope = computed(() => scope.value === 'announcement')
+const columnCount = computed(() => (isAnnouncementScope.value ? 4 : 5))
+
+const SCOPE_TABS: { id: CategoryScope; label: string; hint: string }[] = [
+  { id: 'issue', label: 'Обращения', hint: 'Категории проблем, о которых сообщают жители' },
+  { id: 'announcement', label: 'Объявления', hint: 'Категории городских объявлений и отключений' },
+]
+
+const currentHint = computed(
+  () => SCOPE_TABS.find((item) => item.id === scope.value)?.hint ?? '',
+)
 
 const load = async () => {
   loading.value = true
   error.value = ''
   try {
-    categories.value = await fetchAllCategories()
+    categories.value = await fetchAllCategories(scope.value)
   } catch (err: any) {
     error.value = err?.message || 'Не удалось загрузить категории'
   } finally {
@@ -52,6 +64,12 @@ const load = async () => {
 }
 
 onMounted(load)
+
+watch(scope, () => {
+  closeForm()
+  notice.value = ''
+  void load()
+})
 
 const resetForm = () => {
   form.name = ''
@@ -107,8 +125,9 @@ const save = async () => {
       description: form.description.trim(),
       color: form.color.toLowerCase(),
       icon: form.icon,
+      scope: scope.value,
       sortOrder: form.sortOrder ? Number(form.sortOrder) : null,
-      resolveHours: form.resolveHours ? Number(form.resolveHours) : null,
+      resolveHours: !isAnnouncementScope.value && form.resolveHours ? Number(form.resolveHours) : null,
     }
     if (editingId.value) {
       await updateCategory(editingId.value, payload)
@@ -177,13 +196,25 @@ const onIcon = (event: Event) => {
     <header class="head">
       <div>
         <h2>Категории</h2>
-        <p>Цвет, иконка и срок решения применяются ко всем маркерам категории</p>
+        <p>{{ currentHint }}</p>
       </div>
       <button class="btn btn--primary btn--sm" @click="openCreate">
         <AppIcon name="plus" />
         Новая категория
       </button>
     </header>
+
+    <div class="scope">
+      <button
+        v-for="item in SCOPE_TABS"
+        :key="item.id"
+        class="scope__tab"
+        :class="{ 'scope__tab--on': scope === item.id }"
+        @click="scope = item.id"
+      >
+        {{ item.label }}
+      </button>
+    </div>
 
     <FormStatus :error="error" :notice="notice" />
 
@@ -239,7 +270,7 @@ const onIcon = (event: Event) => {
           </div>
         </label>
 
-        <label class="field">
+        <label v-if="!isAnnouncementScope" class="field">
           <span class="field__label">Срок решения, ч</span>
           <input
             v-model="form.resolveHours"
@@ -272,7 +303,7 @@ const onIcon = (event: Event) => {
         <thead>
           <tr>
             <th>Категория</th>
-            <th>Срок</th>
+            <th v-if="!isAnnouncementScope">Срок</th>
             <th>Порядок</th>
             <th>Статус</th>
             <th></th>
@@ -280,10 +311,10 @@ const onIcon = (event: Event) => {
         </thead>
         <tbody>
           <tr v-if="loading">
-            <td colspan="5" class="table__empty">Загрузка…</td>
+            <td :colspan="columnCount" class="table__empty">Загрузка…</td>
           </tr>
           <tr v-else-if="!categories.length">
-            <td colspan="5" class="table__empty">Категорий пока нет</td>
+            <td :colspan="columnCount" class="table__empty">Категорий пока нет</td>
           </tr>
           <template v-else>
             <tr v-for="category in categories" :key="category.id">
@@ -309,7 +340,7 @@ const onIcon = (event: Event) => {
                   </div>
                 </div>
               </td>
-              <td>{{ resolveLabel(category.resolveHours) || '—' }}</td>
+              <td v-if="!isAnnouncementScope">{{ resolveLabel(category.resolveHours) || '—' }}</td>
               <td class="table__muted">{{ category.sortOrder }}</td>
               <td>
                 <span class="state" :class="category.isActive ? 'state--ok' : 'state--off'">
@@ -344,7 +375,9 @@ const onIcon = (event: Event) => {
     </div>
 
     <p class="hint">
-      Категорию с обращениями удалить нельзя — сначала перенесите обращения в другую категорию.
+      {{ isAnnouncementScope
+        ? 'Категорию с объявлениями удалить нельзя — сначала перенесите объявления в другую категорию.'
+        : 'Категорию с обращениями удалить нельзя — сначала перенесите обращения в другую категорию.' }}
     </p>
   </section>
 </template>
@@ -373,6 +406,37 @@ const onIcon = (event: Event) => {
   font-size: 12.5px;
   color: var(--text-muted);
   margin-top: 2px;
+}
+
+.scope {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.scope__tab {
+  padding: 5px 14px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  transition:
+    color 0.12s,
+    background 0.12s;
+}
+
+.scope__tab:hover {
+  color: var(--text);
+}
+
+.scope__tab--on {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 .form {

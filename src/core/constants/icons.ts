@@ -249,6 +249,18 @@ export const ICONS: Record<string, IconDefinition> = {
     size: 13,
     body: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v6H5V6h6"/>',
   },
+  megaphone: {
+    viewBox: '0 0 24 24',
+    stroke: 1.8,
+    size: 15,
+    body: '<path d="M3 11v2a1 1 0 0 0 1 1h2l4 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M14 8a5 5 0 0 1 0 8M17 5a9 9 0 0 1 0 14"/>',
+  },
+  info: {
+    viewBox: '0 0 24 24',
+    stroke: 1.8,
+    size: 14,
+    body: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  },
 }
 
 // Набор иконок, доступных модератору при настройке категории

@@ -10,6 +10,7 @@ import serviceRoutes from './src/routes/services'
 import adminRoutes from './src/routes/admin'
 import geoRoutes from './src/routes/geo'
 import notificationRoutes from './src/routes/notifications'
+import announcementRoutes from './src/routes/announcements'
 
 if (!process.env.DATABASE_URL) throw new Error('Не задан DATABASE_URL в server/.env')
 if (!process.env.JWT_SECRET) throw new Error('Не задан JWT_SECRET в server/.env')
@@ -28,6 +29,7 @@ app.use('/api/services', serviceRoutes)
 app.use('/api/admin', adminRoutes)
 app.use('/api/geo', geoRoutes)
 app.use('/api/notifications', notificationRoutes)
+app.use('/api/announcements', announcementRoutes)
 
 app.use((err: Error & { status?: number; code?: string }, req: Request, res: Response, next: NextFunction) => {
   if (err.code === '23505') return res.status(409).json({ error: 'Запись с такими данными уже существует' })

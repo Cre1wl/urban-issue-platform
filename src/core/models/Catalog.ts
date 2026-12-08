@@ -1,10 +1,13 @@
 // Справочники, которыми управляет модератор
+export type CategoryScope = 'issue' | 'announcement'
+
 export interface Category {
   id: number
   name: string
   description: string
   color: string
   icon: string
+  scope: CategoryScope
   isActive: boolean
   isSystem: boolean
   sortOrder: number
@@ -32,6 +35,7 @@ export interface CategoryPayload {
   description?: string
   color: string
   icon: string
+  scope: CategoryScope
   sortOrder?: number | null
   resolveHours?: number | null
 }
