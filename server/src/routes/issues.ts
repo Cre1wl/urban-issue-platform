@@ -29,7 +29,7 @@ async function loadIssue(req: Request, id: number): Promise<IssueQueryRow | null
 function canView(issue: IssueQueryRow, req: Request): boolean {
   if (isStaff(req)) return true
   if (req.user?.id === issue.author_id) return true
-  return issue.status_key !== 'pending' && issue.status_key !== 'rejected'
+  return !['pending', 'revision', 'rejected'].includes(issue.status_key ?? '')
 }
 
 function uploadedUrls(files: unknown): string[] {
@@ -62,7 +62,7 @@ router.get('/', optionalAuth, async (req, res, next) => {
     }
 
     if (!isStaff(req)) {
-      where.push(`(COALESCE(s.key, '') <> 'pending' OR i.author_id = $1)`)
+      where.push(`(COALESCE(s.key, '') NOT IN ('pending', 'revision') OR i.author_id = $1)`)
     }
 
     const categoryId = int(req.query.categoryId)
@@ -143,7 +143,7 @@ router.post('/', auth, issuePhotos, async (req, res, next) => {
 
     const category = await pool.query('SELECT * FROM categories WHERE id = $1', [categoryId])
     const found = category.rows[0] as CategoryRow | undefined
-    if (!found || (!found.is_active && !isStaff(req))) {
+    if (!found || (!found.is_active && !isStaff(req)) || found.scope !== 'issue') {
       return res.status(400).json({ error: 'Категория недоступна' })
     }
 
@@ -174,9 +174,13 @@ router.patch('/:id', auth, issuePhotos, async (req, res, next) => {
     const issue = rows[0] as IssueRow | undefined
     if (!issue) return res.status(404).json({ error: 'Обращение не найдено' })
 
-    const ownPending = req.user!.id === issue.author_id && (await issueStatusKey(issue.status_id)) === 'pending'
-    if (!ownPending && !isStaff(req)) {
-      return res.status(403).json({ error: 'Редактировать можно только обращение на модерации' })
+    const currentKey = await issueStatusKey(issue.status_id)
+    const ownEditable =
+      req.user!.id === issue.author_id && (currentKey === 'pending' || currentKey === 'revision')
+    if (!ownEditable && !isStaff(req)) {
+      return res
+        .status(403)
+        .json({ error: 'Редактировать можно только обращение на модерации или на доработке' })
     }
 
     const categoryId = req.body.categoryId !== undefined ? int(req.body.categoryId) : issue.category_id
@@ -198,13 +202,38 @@ router.patch('/:id', auth, issuePhotos, async (req, res, next) => {
 
     const category = await pool.query('SELECT * FROM categories WHERE id = $1', [categoryId])
     const found = category.rows[0] as CategoryRow | undefined
-    if (!found) return res.status(400).json({ error: 'Категория не найдена' })
+    if (!found || found.scope !== 'issue') {
+      return res.status(400).json({ error: 'Категория не найдена' })
+    }
 
     await pool.query(
       `UPDATE issues SET category_id = $1, description = $2, photo_urls = $3,
        latitude = $4, longitude = $5, address = $6 WHERE id = $7`,
       [categoryId, description, photos, lat, lng, address, id],
     )
+
+    // Автор доработал возвращённое обращение — оно снова уходит на модерацию
+    if (currentKey === 'revision' && req.user!.id === issue.author_id && !isStaff(req)) {
+      const pending = await pool.query("SELECT * FROM statuses WHERE key = 'pending'")
+      const pendingStatus = pending.rows[0] as StatusRow | undefined
+      if (pendingStatus) {
+        await pool.query('UPDATE issues SET status_id = $1, reject_reason = NULL WHERE id = $2', [
+          pendingStatus.id,
+          id,
+        ])
+        await pool.query(
+          `INSERT INTO status_history (issue_id, from_status, to_status, changed_by, comment)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [
+            id,
+            issue.status_id,
+            pendingStatus.id,
+            req.user!.id,
+            'Автор доработал обращение и отправил на повторную модерацию',
+          ],
+        )
+      }
+    }
 
     const updated = await loadIssue(req, id)
     res.json(updated ? toIssue(updated) : null)
@@ -222,9 +251,13 @@ router.delete('/:id', auth, async (req, res, next) => {
     const issue = rows[0] as IssueRow | undefined
     if (!issue) return res.status(404).json({ error: 'Обращение не найдено' })
 
-    const ownPending = req.user!.id === issue.author_id && (await issueStatusKey(issue.status_id)) === 'pending'
-    if (!ownPending && !isStaff(req)) {
-      return res.status(403).json({ error: 'Удалить можно только обращение на модерации' })
+    const currentKey = await issueStatusKey(issue.status_id)
+    const ownEditable =
+      req.user!.id === issue.author_id && (currentKey === 'pending' || currentKey === 'revision')
+    if (!ownEditable && !isStaff(req)) {
+      return res
+        .status(403)
+        .json({ error: 'Удалить можно только обращение на модерации или на доработке' })
     }
 
     await pool.query('DELETE FROM issues WHERE id = $1', [id])
@@ -459,16 +492,21 @@ router.patch('/:id/status', ...moderator, resolvedPhoto, async (req, res, next) 
     if (target.key === 'rejected' && !comment) {
       return res.status(400).json({ error: 'Укажите причину отклонения' })
     }
+    if (target.key === 'revision' && !comment) {
+      return res.status(400).json({ error: 'Опишите, что нужно доработать' })
+    }
 
     const resolvedFile = fileUrl(req.file as Express.Multer.File | undefined)
     if (target.key === 'resolved' && !resolvedFile && !comment) {
       return res.status(400).json({ error: 'Добавьте фото или отчёт о решении' })
     }
 
+    const revisionReason =
+      target.key === 'rejected' || target.key === 'revision' ? comment : issue.reject_reason
     await pool.query(
       `UPDATE issues SET status_id = $1, reject_reason = $2, resolved_photo_url = COALESCE($3, resolved_photo_url)
        WHERE id = $4`,
-      [target.id, target.key === 'rejected' ? comment : issue.reject_reason, resolvedFile, id],
+      [target.id, revisionReason, resolvedFile, id],
     )
     await pool.query(
       `INSERT INTO status_history (issue_id, from_status, to_status, changed_by, comment)
@@ -479,13 +517,18 @@ router.patch('/:id/status', ...moderator, resolvedPhoto, async (req, res, next) 
     const message =
       target.key === 'rejected'
         ? `Обращение отклонено: ${comment}`
-        : target.key === 'published'
-          ? 'Обращение опубликовано и появилось на карте'
-          : target.key === 'resolved'
-            ? 'Проблема по обращению отмечена решённой'
-            : `Статус обращения изменён на «${target.name}»`
+        : target.key === 'revision'
+          ? `Обращение отправлено на доработку: ${comment}`
+          : target.key === 'published'
+            ? 'Обращение опубликовано и появилось на карте'
+            : target.key === 'resolved'
+              ? 'Проблема по обращению отмечена решённой'
+              : `Статус обращения изменён на «${target.name}»`
     const type =
-      target.key === 'published' || target.key === 'rejected' || target.key === 'resolved'
+      target.key === 'published' ||
+      target.key === 'rejected' ||
+      target.key === 'revision' ||
+      target.key === 'resolved'
         ? target.key
         : 'status'
     await createNotification(issue.author_id, id, type, message)
@@ -540,7 +583,8 @@ function dateParam(value: unknown, endOfDay: boolean): string | null {
 
 function allowedTransition(from: string | null, to: string | null): boolean {
   if (!to || to === 'pending') return false
-  if (from === 'pending') return to === 'published' || to === 'rejected'
+  if (from === 'pending') return to === 'published' || to === 'rejected' || to === 'revision'
+  if (from === 'revision') return to === 'published' || to === 'rejected'
   if (from === 'rejected') return to === 'published'
   return true
 }

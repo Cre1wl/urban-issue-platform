@@ -172,6 +172,13 @@ const onIssueUpdated = (updated: Issue) => {
     return
   }
 
+  // На доработку обращение видит только его автор, остальным оно больше не показывается
+  if (updated.status.key === 'revision' && Number(user.value.id) !== updated.author.id) {
+    issues.value = issues.value.filter((item) => item.id !== updated.id)
+    if (selectedId.value === updated.id) selectedId.value = null
+    return
+  }
+
   const exists = issues.value.some((item) => item.id === updated.id)
   if (!exists) {
     void loadIssues()

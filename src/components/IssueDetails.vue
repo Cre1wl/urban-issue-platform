@@ -65,8 +65,12 @@ const assigneeId = ref('')
 const assignBusy = ref(false)
 
 const isOwner = computed(() => issue.value && Number(user.value.id) === issue.value.author.id)
+const isRevision = computed(() => issue.value?.status.key === 'revision')
 const canEditIssue = computed(
-  () => Boolean(issue.value) && (props.canManage || (isOwner.value && issue.value!.status.key === 'pending')),
+  () =>
+    Boolean(issue.value) &&
+    (props.canManage ||
+      (isOwner.value && ['pending', 'revision'].includes(issue.value!.status.key ?? ''))),
 )
 
 const canChangeStatus = computed(() => props.canManage)
@@ -390,7 +394,22 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div v-if="issue.status.key === 'rejected' && issue.rejectReason" class="callout callout--reject">
+        <div v-if="isRevision && issue.rejectReason" class="callout callout--revision">
+          <AppIcon name="refresh" :size="14" />
+          <div>
+            <b>Нужно доработать</b>
+            <p>{{ issue.rejectReason }}</p>
+            <p v-if="isOwner" class="callout__note">
+              Исправьте замечания и отправьте обращение повторно — описание, адрес и фотографии
+              сохранятся.
+            </p>
+          </div>
+        </div>
+
+        <div
+          v-if="issue.status.key === 'rejected' && issue.rejectReason"
+          class="callout callout--reject"
+        >
           <AppIcon name="warning" :size="14" />
           <div>
             <b>Причина отклонения</b>
@@ -436,9 +455,13 @@ onBeforeUnmount(() => {
         <p v-if="interactionHint" class="interaction-note">{{ interactionHint }}</p>
 
         <div v-if="canEditIssue" class="owner-actions">
-          <button class="btn btn--outline btn--sm" @click="onEdit">
-            <AppIcon name="edit" :size="12" />
-            Редактировать
+          <button
+            class="btn btn--sm"
+            :class="isRevision ? 'btn--primary' : 'btn--outline'"
+            @click="onEdit"
+          >
+            <AppIcon :name="isRevision ? 'refresh' : 'edit'" :size="12" />
+            {{ isRevision ? 'Исправить и отправить повторно' : 'Редактировать' }}
           </button>
           <button class="btn btn--outline btn--sm owner-actions__delete" @click="removeIssue">
             <AppIcon name="trash" :size="12" />
@@ -780,6 +803,18 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, #e07b6a 12%, transparent);
   border: 1px solid color-mix(in srgb, #e07b6a 32%, transparent);
   color: #e8a096;
+}
+
+.callout--revision {
+  background: color-mix(in srgb, #b58ce0 12%, transparent);
+  border: 1px solid color-mix(in srgb, #b58ce0 32%, transparent);
+  color: #c9aeea;
+}
+
+.callout__note {
+  margin-top: 5px;
+  color: var(--text-muted);
+  font-size: 11.5px;
 }
 
 .callout--resolved {

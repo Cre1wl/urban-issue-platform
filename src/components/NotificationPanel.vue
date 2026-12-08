@@ -19,6 +19,7 @@ const emit = defineEmits<{
 const META: Record<NotificationType, { icon: string; color: string }> = {
   published: { icon: 'check', color: '#4caf7d' },
   rejected: { icon: 'warning', color: '#e07b6a' },
+  revision: { icon: 'refresh', color: '#b58ce0' },
   resolved: { icon: 'check', color: '#5b9cf5' },
   status: { icon: 'refresh', color: '#a2a09c' },
   comment: { icon: 'message', color: '#e5a54b' },

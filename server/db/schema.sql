@@ -159,8 +159,11 @@ VALUES
   ('pending', 'На модерации', 'Обращение создано и ожидает проверки модератором', '#e5a54b', true, 1),
   ('published', 'Опубликовано', 'Обращение одобрено и видно всем жителям', '#4caf7d', true, 2),
   ('resolved', 'Решено', 'Проблема устранена, приложен отчёт о решении', '#5b9cf5', true, 3),
-  ('rejected', 'Отклонено', 'Обращение отклонено с указанием причины', '#e07b6a', true, 4)
+  ('revision', 'На доработке', 'Обращение возвращено автору: нужно внести правки и отправить повторно', '#b58ce0', true, 4),
+  ('rejected', 'Отклонено', 'Обращение отклонено с указанием причины', '#e07b6a', true, 5)
 ON CONFLICT (key) DO NOTHING;
+
+UPDATE statuses SET sort_order = 5 WHERE key = 'rejected' AND sort_order = 4;
 
 INSERT INTO categories (name, description, color, icon, is_system, sort_order)
 VALUES ('Другое', 'Прочие проблемы городской инфраструктуры', '#e5a54b', 'warning', true, 999)

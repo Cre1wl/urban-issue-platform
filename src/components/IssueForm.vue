@@ -68,6 +68,7 @@ const totalPhotos = computed(() => keepPhotos.value.length + newFiles.value.leng
 const canAddPhoto = computed(() => totalPhotos.value < 3)
 
 const remaining = computed(() => 500 - description.value.length)
+const isRevision = computed(() => props.issue?.status.key === 'revision')
 
 const removeExisting = (index: number) => {
   keepPhotos.value.splice(index, 1)
@@ -211,8 +212,12 @@ const submit = async () => {
   <form class="issue-form" @submit.prevent="submit">
     <header class="head">
       <div>
-        <span class="head__eyebrow">{{ issue ? 'Редактирование' : 'Новое обращение' }}</span>
-        <h2 class="head__title">{{ issue ? 'Изменить обращение' : 'Сообщить о проблеме' }}</h2>
+        <span class="head__eyebrow">
+          {{ issue ? (isRevision ? 'На доработке' : 'Редактирование') : 'Новое обращение' }}
+        </span>
+        <h2 class="head__title">
+          {{ issue ? (isRevision ? 'Доработать обращение' : 'Изменить обращение') : 'Сообщить о проблеме' }}
+        </h2>
       </div>
       <button class="head__close" type="button" title="Закрыть" @click="close">
         <AppIcon name="close" :size="14" />
@@ -220,6 +225,15 @@ const submit = async () => {
     </header>
 
     <div class="body">
+      <div v-if="isRevision && issue?.rejectReason" class="revision-note">
+        <AppIcon name="refresh" :size="14" />
+        <div>
+          <b>Что нужно доработать</b>
+          <p>{{ issue.rejectReason }}</p>
+          <span>Текущее описание, адрес и фотографии уже подставлены — измените только нужное.</span>
+        </div>
+      </div>
+
       <FormSelect
         id="issue-category"
         v-model="categoryId"
@@ -344,7 +358,15 @@ const submit = async () => {
     <footer class="foot">
       <button type="button" class="btn btn--outline" @click="close">Отмена</button>
       <button type="submit" class="btn btn--primary" :disabled="busy">
-        {{ busy ? 'Сохраняем…' : issue ? 'Сохранить' : 'Отправить' }}
+        {{
+          busy
+            ? 'Сохраняем…'
+            : isRevision
+              ? 'Отправить повторно'
+              : issue
+                ? 'Сохранить'
+                : 'Отправить'
+        }}
       </button>
     </footer>
   </form>
@@ -407,6 +429,41 @@ const submit = async () => {
   display: flex;
   flex-direction: column;
   gap: 13px;
+}
+
+.revision-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, #b58ce0 12%, transparent);
+  border: 1px solid color-mix(in srgb, #b58ce0 32%, transparent);
+  color: #c9aeea;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.revision-note b {
+  display: block;
+  font-size: 11.5px;
+  margin-bottom: 2px;
+}
+
+.revision-note p {
+  color: var(--text-dim);
+}
+
+.revision-note span {
+  display: block;
+  margin-top: 5px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.revision-note svg {
+  margin-top: 1px;
+  flex-shrink: 0;
 }
 
 .preview {

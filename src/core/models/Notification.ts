@@ -1,4 +1,11 @@
-export type NotificationType = 'published' | 'rejected' | 'resolved' | 'status' | 'comment' | 'vote'
+export type NotificationType =
+  | 'published'
+  | 'rejected'
+  | 'revision'
+  | 'resolved'
+  | 'status'
+  | 'comment'
+  | 'vote'
 
 export interface NotificationActor {
   id: number
