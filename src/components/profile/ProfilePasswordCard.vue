@@ -46,6 +46,7 @@ const save = async () => {
         label="Текущий пароль"
         type="password"
         autocomplete="current-password"
+        revealable
       />
       <FormField
         id="new-password"
@@ -54,6 +55,7 @@ const save = async () => {
         type="password"
         placeholder="Минимум 6 символов"
         autocomplete="new-password"
+        revealable
       />
       <FormField
         id="confirm-password"
@@ -61,6 +63,7 @@ const save = async () => {
         label="Повторите новый пароль"
         type="password"
         autocomplete="new-password"
+        revealable
       />
 
       <div class="form__foot">

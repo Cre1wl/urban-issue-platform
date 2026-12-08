@@ -89,6 +89,7 @@ const switchMode = (next: string) => {
         type="password"
         placeholder="Минимум 6 символов"
         :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
+        revealable
       />
 
       <FormStatus :error="error" />
