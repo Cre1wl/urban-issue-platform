@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import FormStatus from './ui/FormStatus.vue'
+import ImageLightbox from './ui/ImageLightbox.vue'
 import useUser from '../composables/useUser'
 import {
   assign,
@@ -304,8 +305,15 @@ const onEdit = () => {
   if (issue.value) emit('edit', issue.value)
 }
 
-const openPhoto = (url: string) => {
-  window.open(url, '_blank', 'noopener')
+const lightbox = ref<{ images: string[]; index: number } | null>(null)
+
+const resolvedPhotos = computed(() =>
+  issue.value?.resolvedPhotoUrl ? [issue.value.resolvedPhotoUrl] : [],
+)
+
+const openPhoto = (images: string[], index: number) => {
+  if (!images.length) return
+  lightbox.value = { images, index }
 }
 
 onBeforeUnmount(() => {
@@ -348,10 +356,10 @@ onBeforeUnmount(() => {
 
         <div v-if="issue.photos.length" class="gallery">
           <button
-            v-for="photo in issue.photos"
+            v-for="(photo, photoIndex) in issue.photos"
             :key="photo"
             class="gallery__item"
-            @click="openPhoto(photo)"
+            @click="openPhoto(issue.photos, photoIndex)"
           >
             <img :src="photo" alt="" />
           </button>
@@ -395,7 +403,14 @@ onBeforeUnmount(() => {
           <div>
             <b>Решение</b>
             <p v-if="issue.resolvedPhotoUrl">
-              <img class="callout__photo" :src="issue.resolvedPhotoUrl" alt="" />
+              <button
+                type="button"
+                class="callout__photo-btn"
+                title="Открыть фото"
+                @click="openPhoto(resolvedPhotos, 0)"
+              >
+                <img class="callout__photo" :src="issue.resolvedPhotoUrl" alt="" />
+              </button>
             </p>
             <p v-else>Проблема отмечена решённой</p>
           </div>
@@ -573,6 +588,13 @@ onBeforeUnmount(() => {
         </div>
       </template>
     </div>
+
+    <ImageLightbox
+      v-if="lightbox"
+      :images="lightbox.images"
+      :start-index="lightbox.index"
+      @close="lightbox = null"
+    />
   </section>
 </template>
 
@@ -691,6 +713,7 @@ onBeforeUnmount(() => {
   border-radius: 6px;
   overflow: hidden;
   border: 1px solid var(--border);
+  cursor: zoom-in;
 }
 
 .gallery__item img {
@@ -765,10 +788,25 @@ onBeforeUnmount(() => {
   color: #a7c6ef;
 }
 
+.callout__photo-btn {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
 .callout__photo {
-  margin-top: 6px;
+  display: block;
+  margin-top: 0;
   max-width: 100%;
   border-radius: 6px;
+  transition: transform 0.15s;
+}
+
+.callout__photo-btn:hover .callout__photo {
+  transform: scale(1.01);
 }
 
 .actions-row {
