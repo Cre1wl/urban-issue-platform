@@ -15,6 +15,7 @@ import type { Issue } from '../core/models/Issue'
 
 const INITIAL_ZOOM = 13
 const MIN_ZOOM = 12
+const HIT_TOLERANCE = 10
 
 interface CityMapOptions {
   target: Ref<HTMLElement | null>
@@ -164,7 +165,9 @@ export function useCityMap(options: CityMapOptions) {
       if (event.dragging) return
       const ll = toLonLat(event.coordinate)
       cursor.value = formatPoint({ lat: ll[1], lng: ll[0] })
-      const feature = map!.forEachFeatureAtPixel(event.pixel, (item) => item)
+      const feature = map!.forEachFeatureAtPixel(event.pixel, (item) => item, {
+        hitTolerance: HIT_TOLERANCE,
+      })
       hovered.value = Boolean(feature)
     })
 
@@ -174,7 +177,9 @@ export function useCityMap(options: CityMapOptions) {
         options.onPick({ lat: ll[1], lng: ll[0] })
         return
       }
-      const feature = map!.forEachFeatureAtPixel(event.pixel, (item) => item)
+      const feature = map!.forEachFeatureAtPixel(event.pixel, (item) => item, {
+        hitTolerance: HIT_TOLERANCE,
+      })
       if (feature) {
         options.onSelect(Number(feature.getId()))
         openPopup(feature as Feature)
